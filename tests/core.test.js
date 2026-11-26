@@ -165,3 +165,19 @@ test('medical abbreviations respect case, clinical context and preexisting Chine
   assert.match(expandAbbreviations('监测PaCO₂与PEEP'), /PaCO₂（动脉血二氧化碳分压）/);
   assert.equal(expandAbbreviations('心肺复苏（CPR）'), '心肺复苏（CPR）');
 });
+
+test('legacy questions resolve ventilator notation, source abbreviations and ECG terminology in context', async () => {
+  const {abbreviationEntries, expandAbbreviations} = await import('../dist/abbreviations.js');
+  const load = file => JSON.parse(readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8')).questions;
+  const focus = load('focus-questions.json');
+  const mock = load('questions.json');
+  const past = load('past-papers.json');
+  const q = id => [...focus, ...mock, ...past].find(question => question.id === id);
+  assert.match(expandAbbreviations(q('focus-9-2-05').stem), /A\/C（辅助控制通气）/);
+  assert.match(expandAbbreviations(q('focus-9-9-04').stem), /f\/VT（呼吸频率与潮气量之比/);
+  assert.match(expandAbbreviations(q('ch29-02').options[0].text), /CPR（心肺复苏）/);
+  assert.match(expandAbbreviations(q('past-doc-0012').detailedExplanation.reasoning), /CPR（心肺复苏）/);
+  const quote = q('focus-2-6-01').sources.find(source => source.quote.includes('somatostatin')).quote;
+  assert.equal(abbreviationEntries(quote).find(entry => entry.term === 'ST').fullName, '生长抑素');
+  assert.match(abbreviationEntries('心电图出现ST段抬高').find(entry => entry.term === 'ST').fullName, /心电图|心室/);
+});

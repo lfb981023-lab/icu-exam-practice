@@ -1,4 +1,4 @@
-import {abbreviationEntries, expandAbbreviations} from './abbreviations.js?v=1';
+import {abbreviationEntries, expandAbbreviations} from './abbreviations.js?v=2';
 import {answerKeys, canGrade, gradeQuestion, sanitizeHistory, filterQuestions, summary, shuffle} from './core.js?v=9';
 const $ = s => document.querySelector(s);
 const KEY = 'icu.study.v1';
@@ -114,19 +114,51 @@ function renderQuestion(){
   selected=new Set(history[q.id]?.selected||[]);submitted=!!history[q.id];
   const noOptions=!q.options?.length, unknown=q.type==='unknown';
   const typeLabel=q.type==='single'?'单选题':q.type==='multiple'?'多选题':'题型待核对';
-  const sourceLabel=isPaper()?`${esc(q.source.paperTitle)} · 第 ${esc(q.source.ordinal)} 题`:isPast()?`${esc(q.source?.section||'原文件')} · 原题号 ${esc(q.source?.number??'—')} · 收录序号 ${esc(q.source?.ordinal??'—')}`:`${isFocus()?`考点 ${esc(q.pointId)} · ${esc(q.pointTitle)}<br>`:''}第 ${q.chapter} 章 · ${esc(q.chapterTitle)}`;
   const instruction=noOptions?'这道题的选项格式不完整，可查看原题与参考说明；暂不计分。':unknown?'题型或选项存在疑义，可选择后查看参考说明；暂不计分。':q.type==='single'?'请选择一个答案，点击后查看反馈。':'可选择多个答案，选完后提交；可判分题须全部选对。';
-  $('#question-card').innerHTML=`<div class="question-meta"><div class="question-tags"><span class="pill bank-pill">${bankInfo[bank].short}</span><span class="pill ${q.type==='multiple'?'multiple':''}">${typeLabel}</span>${isPast()&&q.referenceStatus?'<span class="pill reference-pill">已补参考答案</span>':''}${!canGrade(q)?'<span class="pill review-pill">条件待核对 · 不计分</span>':`<span class="difficulty">${esc(q.difficulty)}</span>`}</div><span class="question-id">${esc(q.id.toUpperCase())}</span></div><div class="chapter-name">${sourceLabel}</div><h2 id="question-title">${esc(q.stem||'原题格式待核对，请查看来源内容')}</h2><p class="instruction">${instruction}</p><div class="options" role="group" aria-label="答案选项"></div>${glossary([q.pointTitle,q.chapterTitle,q.stem,...q.options.map(option=>option.text)],glossaryContext(q),'本题缩写')}<div class="submit-row" id="submit-row" ${q.type==='single'&&!noOptions?'hidden':''}><small id="selection-count"></small><button class="primary-button" id="submit-answer">${noOptions?'查看原题':canGrade(q)?'提交答案':isPaper()?'查看参考答案':'查看原题与标记'}</button></div><div id="feedback-slot"></div>`;
-  $('#submit-answer').addEventListener('click',submit);paintOptions();if(submitted)showFeedback(false);
+  $('#question-card').innerHTML=`<div class="question-meta"><div class="question-tags"><span class="pill bank-pill">${bankInfo[bank].short}</span><span class="pill ${q.type==='multiple'?'multiple':''}">${typeLabel}</span>${isPast()&&q.referenceStatus?'<span class="pill reference-pill">已补参考答案</span>':''}${!canGrade(q)?'<span class="pill review-pill">条件待核对 · 不计分</span>':`<span class="difficulty">${esc(q.difficulty)}</span>`}</div><span class="question-id">${esc(q.id.toUpperCase())}</span></div><div class="chapter-name"></div><h2 id="question-title"></h2><p class="instruction">${instruction}</p><div class="options" role="group" aria-label="答案选项"></div><div id="question-glossary"></div><div class="submit-row" id="submit-row" ${q.type==='single'&&!noOptions?'hidden':''}><small id="selection-count"></small><button class="primary-button" id="submit-answer">${noOptions?'查看原题':canGrade(q)?'提交答案':isPaper()?'查看参考答案':'查看原题与标记'}</button></div><div id="feedback-slot"></div>`;
+  $('#submit-answer').addEventListener('click',submit);paintQuestionText(q);paintOptions();if(submitted)showFeedback(false);
   $('#position-label').textContent=(index+1)+' / '+pool.length;$('#prev-button').disabled=index===0;$('#next-button').textContent=index===pool.length-1?'查看进度 →':'下一题 →';
+}
+// In questions testing a term's meaning, reveal the gloss with the answer, including on retry.
+const definitionQuestions = new Set([
+  'ch35-01', 'ch37-01', 'ch95-02', 'past-doc-0460',
+  'focus-3-1-03', 'focus-3-9-02', 'focus-4-8-01', 'focus-6-4-06',
+  'focus-7-3-01', 'focus-7-3-07', 'focus-7-5-01', 'focus-7-7-01',
+  'focus-7-12-09', 'focus-8-4-03', 'focus-8-4-09', 'focus-8-7-03',
+  'focus-9-2-03', 'focus-9-2-07',
+]);
+
+function showQuestionTerms(q) {
+  return submitted || !definitionQuestions.has(q.id);
+}
+
+function paintQuestionText(q) {
+  const context = glossaryContext(q);
+  const showTerms = showQuestionTerms(q);
+  const label = text => showTerms ? expandAbbreviations(text, context) : text;
+  const chapter = $('.chapter-name');
+  if (isPaper()) {
+    chapter.textContent = q.source.paperTitle + ' · 第 ' + q.source.ordinal + ' 题';
+  } else if (isPast()) {
+    chapter.textContent = (q.source?.section || '原文件') + ' · 原题号 ' + (q.source?.number ?? '—') + ' · 收录序号 ' + (q.source?.ordinal ?? '—');
+  } else {
+    chapter.textContent = '';
+    if (isFocus()) chapter.append('考点 ' + q.pointId + (showTerms ? ' · ' + label(q.pointTitle) : ''), document.createElement('br'));
+    chapter.append('第 ' + q.chapter + ' 章 · ' + label(q.chapterTitle));
+  }
+  $('#question-title').textContent = label(q.stem || '原题格式待核对，请查看来源内容');
+  $('#question-glossary').innerHTML = showTerms
+    ? glossary([q.pointTitle, q.chapterTitle, q.stem, ...q.options.map(option => option.text)], context, '本题缩写')
+    : '<p class="term-glossary">提交后显示本题缩写的中文全称。</p>';
 }
 function paintOptions(){
   const q=pool[index],gradable=canGrade(q), answerLabel=q.referenceStatus?'参考答案':'原答案';
+  const context = glossaryContext(q), showTerms = showQuestionTerms(q);
   $('.options').innerHTML=(q.options||[]).map(o=>{
     const chosen=selected.has(o.key),correct=submitted&&gradable&&answerKeys(q).includes(o.key),wrong=submitted&&gradable&&chosen&&!correct;
     let status=correct?(isPast()?(chosen?answerLabel:answerLabel+' · 未选'):(chosen?'正确':'正确 · 漏选')):(wrong?(isPast()?'与'+answerLabel+'不同':'选错'):'');
     if(q.type==='single'&&correct&&!chosen)status=isPast()?answerLabel:'正确答案';
-    return `<button class="option ${q.type} ${chosen?'selected':''} ${correct?'correct':''} ${wrong?'wrong':''}" data-option="${esc(o.key)}" aria-pressed="${chosen}" ${submitted?'disabled':''}><span class="option-letter">${esc(o.key)}</span><span class="option-text">${esc(o.text)}</span>${status?`<span class="option-state">${status}</span>`:''}</button>`;
+    return `<button class="option ${q.type} ${chosen?'selected':''} ${correct?'correct':''} ${wrong?'wrong':''}" data-option="${esc(o.key)}" aria-pressed="${chosen}" ${submitted?'disabled':''}><span class="option-letter">${esc(o.key)}</span><span class="option-text">${esc(showTerms ? expandAbbreviations(o.text, context) : o.text)}</span>${status?`<span class="option-state">${status}</span>`:''}</button>`;
   }).join('');
   document.querySelectorAll('[data-option]').forEach(b=>b.addEventListener('click',()=>{if(submitted)return;const key=b.dataset.option;if(q.type==='single'){selected=new Set([key]);submit();}else{selected.has(key)?selected.delete(key):selected.add(key);paintOptions();}}));
   if(q.type!=='single'||!q.options?.length){$('#selection-count').textContent=q.options?.length?'已选 '+selected.size+' 项':'原题仅供查阅';$('#submit-answer').disabled=!!q.options?.length&&selected.size===0;$('#submit-row').hidden=submitted;}
@@ -136,12 +168,13 @@ function submit(){
   if(submitted||(!noOptions&&selected.size===0))return;
   const old=history[q.id];submitted=true;
   history[q.id]={selected:[...selected].sort(),correct:gradeQuestion([...selected],q),attempts:(old?.attempts||0)+1,at:new Date().toISOString(),...(noOptions?{reviewed:true}:{})};
+  if (definitionQuestions.has(q.id)) paintQuestionText(q);
   paintOptions();showFeedback(true);stats();moduleButtons();save();
 }
 function glossaryContext(q) {
   return [q.stem, q.chapterTitle, q.pointTitle].filter(Boolean).join('。');
 }
-function glossary(passages, context, title) {
+function glossary(passages, context, title, open = false) {
   const terms = new Map();
   for (const passage of passages) {
     for (const entry of abbreviationEntries(passage, context)) {
@@ -151,12 +184,12 @@ function glossary(passages, context, title) {
   if (!terms.size) return '';
   const items = [...terms.values()].map(({term, fullName}) =>
     `<li><b>${esc(term)}</b>　${esc(fullName)}</li>`).join('');
-  return `<details class="term-glossary"><summary>${esc(title)} · ${terms.size} 项</summary><ul>${items}</ul></details>`;
+  return `<details class="term-glossary"${open ? ' open' : ''}><summary>${esc(title)} · ${terms.size} 项</summary><ul>${items}</ul></details>`;
 }
 function annotateFeedback(q) {
   const panel = $('#feedback-slot');
   const context = glossaryContext(q);
-  for (const element of panel.querySelectorAll('.rationale, .knowledge-box p, .option-analysis dd, .textbook-note, .version-note, .reference-sources li p')) {
+  for (const element of panel.querySelectorAll('.rationale, .knowledge-box p, .option-analysis dt span, .option-analysis dd, .textbook-note, .version-note, .result-banner small, .reference-sources li, .reference-sources li p')) {
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) node.textContent = expandAbbreviations(node.textContent, context);
     }
@@ -166,7 +199,7 @@ function annotateFeedback(q) {
   }
   for (const element of panel.querySelectorAll('blockquote, .original-source pre')) {
     const excerpt = element.querySelector('p')?.textContent || element.textContent;
-    element.insertAdjacentHTML('afterend', glossary([excerpt], context, '原文缩写'));
+    element.insertAdjacentHTML('afterend', glossary([excerpt], context, '原文缩写', true));
   }
 }
 function sourceMarkup(sources=[]){
@@ -225,7 +258,7 @@ function showFeedback(announce){
     $('#feedback-slot').innerHTML=`<section class="feedback" aria-label="作答反馈与教材知识"><div class="result-banner ${correct?'':'incorrect'}" role="status"><span class="result-symbol" aria-hidden="true">${correct?'✓':'×'}</span><div><strong>${correct?'回答正确':'本题未答对'}</strong><small>${esc(detail)}</small></div></div><p class="answer-line">你的答案 <b>${[...selected].sort().join('、')}</b>　 ·　 正确答案 <b>${q.answers.join('、')}</b></p><h3 class="explanation-heading">答案解析</h3><p class="rationale">${esc(q.rationale)}</p><div class="knowledge-box"><strong>这一题，记住这一点</strong><p>${esc(q.knowledge)}</p></div><div class="source-heading"><h3>教材原文摘录</h3><small>来源：《实用重症医学》第2版</small></div>${sourceMarkup(q.sources)}${q.note?`<div class="version-note"><b>版本提示</b> · ${esc(q.note)}</div>`:''}<div class="feedback-actions"><button class="quiet-button" id="retry-question">↻ 遮住解析，再答一次</button></div></section>`;
   }
   annotateFeedback(q);
-  $('#retry-question').addEventListener('click',()=>{selected=new Set();submitted=false;$('#feedback-slot').innerHTML='';paintOptions();$('#question-title').scrollIntoView({behavior:'smooth',block:'start'});});
+  $('#retry-question').addEventListener('click',()=>{selected=new Set();submitted=false;$('#feedback-slot').innerHTML='';if (definitionQuestions.has(q.id)) paintQuestionText(q);paintOptions();$('#question-title').scrollIntoView({behavior:'smooth',block:'start'});});
   if(announce){const banner=$('.result-banner');if(banner.getBoundingClientRect().bottom>innerHeight-15)banner.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});}
 }
 function navigate(delta){if(delta>0&&index===pool.length-1){setView('progress');$('#main').scrollIntoView({behavior:'smooth'});return;}index=Math.min(pool.length-1,Math.max(0,index+delta));renderQuestion();save();$('#question-card').scrollIntoView({behavior:'smooth',block:'start'});}
@@ -236,7 +269,7 @@ function renderProgress(){
 function renderNotes(){
   const notes=data.notes||[];$('#supplement-notes').hidden=!isPast()||!notes.length;
   $('#notes-title').textContent='原文件附加复习笔记 · '+notes.length+' 条';
-  $('#notes-list').innerHTML=notes.map(n=>`<details class="supplement-item"><summary>${esc(n.number)}. ${esc(n.title||'原文笔记')}</summary><p>${esc(n.text)}</p>${glossary([n.title,n.text,n.reviewNote,n.note,n.issue,n.reason],n.title,'笔记缩写')}${n.reviewNote||n.note||n.issue||n.reason?`<div class="version-note">${esc(n.reviewNote||n.note||n.issue||n.reason)}</div>`:''}</details>`).join('');
+  $('#notes-list').innerHTML=notes.map(n=>`<details class="supplement-item"><summary>${esc(n.number)}. ${esc(n.title||'原文笔记')}</summary><p>${esc(n.text)}</p>${glossary([n.title,n.text],n.title,'笔记缩写',true)}${n.reviewNote||n.note||n.issue||n.reason?`<div class="version-note">${esc(expandAbbreviations(n.reviewNote||n.note||n.issue||n.reason,n.title))}</div>`:''}</details>`).join('');
 }
 function bindings(){
   document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));

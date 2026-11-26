@@ -495,6 +495,11 @@ const senses = {
     [/间歇正压|间歇性正压|intermittent positive pressure/i, '间歇正压通气'],
   ],
   Paw: [[/平均气道压|氧合指数|氧饱和度指数|氧合.*OI|OI[=＝]/, '平均气道压']],
+  ST: [[/生长抑素|奥曲肽|somatostatin|octreotide/i, '生长抑素']],
+  AP: [
+    [/跨膜压|泵后压|氧合器出口/, '跨膜压（此处指氧合器进出口压差，通常写作ΔP）'],
+    [/右心导管|肺高压|PVR|血流动力学/, '体循环动脉压'],
+  ],
 
   CO: [
     [/一氧化碳|煤气|CO中毒|碳氧血红蛋白|COHb|脱离暴露|高压氧|与血红蛋白.*结合/, '一氧化碳'],
@@ -564,7 +569,8 @@ const senses = {
 function normalized(text) {
   return text.replace(/[０-９Ａ-Ｚａ-ｚ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
     .replace(/[₀-₉]/g, ch => String(ch.charCodeAt(0) - 0x2080))
-    .replace(/²/g, '2').replace(/⁺/g, '+').replace(/⁻/g, '-')
+    .replace(/²/g, '2').replace(/⁵/g, '5').replace(/[＋⁺]/g, '+').replace(/⁻/g, '-')
+    .replace(/＞/g, '>').replace(/＜/g, '<')
     .replace(/[‐‑‒–—－]/g, '-').replace(/／/g, '/');
 }
 
@@ -607,7 +613,7 @@ ROC|受体操纵性钙通道
 RCT|随机对照试验
 T1W|磁共振T1加权成像
 T2W|磁共振T2加权成像
-AC|辅助控制通气
+AC A/C|辅助控制通气
 PPC|术后肺部并发症
 ICUAW ICU-AW|重症监护病房获得性衰弱
 A-aDO2|肺泡－动脉血氧分压差
@@ -628,6 +634,74 @@ B12|维生素B₁₂（钴胺素）
 Ca2|钙离子
 `);
 
+// These terms also occur in the original three banks, including their textbook excerpts.
+addGroup(`
+f/VT F/VT|呼吸频率与潮气量之比（浅快呼吸指数）
+IV/IO IV/I0|静脉或骨髓腔内给药
+APAP|对乙酰氨基酚
+VCF|腔静脉滤器（本题指下腔静脉滤器）
+mICP|平均颅内压
+mSAP|平均体循环动脉压
+mSVP|颅内平均静脉压
+dP/dt dp/dt|压力随时间的变化率
+OT|奥曲肽
+OR|比值比
+IVOIRE|重症监护高容量血液滤过研究
+NIHARDSnet|美国国立卫生研究院急性呼吸窘迫综合征临床试验网络
+L-AP4|L-2-氨基-4-膦酰丁酸
+MK-801|地卓西平（谷氨酸受体拮抗剂）
+Dobu|多巴酚丁胺
+AP|动脉压
+SVmin|最小每搏量
+q波|心室除极波群中首个正向波之前的小负向波
+Avl|加压左上肢单极导联（规范写作aVL）
+a波|心房收缩产生的压力波
+c波|心室收缩早期三尖瓣向右房膨出产生的压力波
+v波|三尖瓣关闭期间静脉回流使右房充盈产生的压力波
+x下降|右房舒张和三尖瓣环下移引起的压力下降
+y下降|三尖瓣开放后右房向右室快速排空引起的压力下降
+a、c、v波|中心静脉压曲线的心房收缩波、三尖瓣膨出波和右心房充盈波
+°C|摄氏度
+HmmHg MMMHG|毫米汞柱（原题单位拼写有误）
+RV3-RV5|右胸第三至第五导联（规范写作V3R至V5R）
+FEN|钠排泄分数（规范写作FENa）
+Vr|潮气量（规范写作VT）
+PaO PaOz|动脉血氧分压（规范写作PaO₂）
+PaCO PaCOz|动脉血二氧化碳分压（规范写作PaCO₂）
+FiO FiOz|吸入氧浓度（规范写作FiO₂）
+SaO SaOz|动脉血氧饱和度（规范写作SaO₂）
+SjvO|颈静脉球部血氧饱和度（规范写作SjvO₂）
+ScvO|中心静脉血氧饱和度（规范写作ScvO₂）
+SvOz|混合静脉血氧饱和度（规范写作SvO₂）
+SpO SPO SpOz|脉搏血氧饱和度（规范写作SpO₂）
+CaO|动脉血氧含量（规范写作CaO₂）
+CvOz|混合静脉血氧含量（规范写作CvO₂）
+COz|二氧化碳（规范写作CO₂）
+HCO|碳酸氢根（规范写作HCO₃⁻）
+NaHCO|碳酸氢钠（规范写作NaHCO₃）
+ECCO,R ECCO，R|体外二氧化碳清除（规范写作ECCO₂R）
+A-aDO|肺泡－动脉血氧分压差（规范写作A-aDO₂）
+cmH,0 cmH，0 cmH,O cmH，O cmHz0|厘米水柱（规范写作cmH₂O）
+mmH,0 mmH，0|毫米水柱（规范写作mmH₂O）
+mmHlg mmHig|毫米汞柱（规范写作mmHg）
+m0sm|毫渗摩尔（规范写作mOsm）
+TIW|磁共振T1加权成像（规范写作T1W）
+GVVHDF|连续性静脉－静脉血液透析滤过（规范写作CVVHDF）
+mg/dI|毫克每分升（规范写作mg/dL）
+wmol/L|微摩尔每升（规范写作μmol/L）
+pmol/L|皮摩尔每升
+B2受体|β₂肾上腺素能受体（原文将β写作B）
+KDICO|疑指改善全球肾脏病预后组织（KDIGO）
+CETPH|疑指慢性血栓栓塞性肺高压（CTEPH）
+PCO|二氧化碳分压（规范写作PCO₂）
+PO|氧分压（规范写作PO₂）
+TcPO|经皮氧分压（规范写作TcPO₂）
+TPCO|疑指经皮二氧化碳分压（TcPCO₂）
+etPCOz|呼气末二氧化碳分压（规范写作EtCO₂）
+`);
+// This spacing occurs in the original respiratory failure paper, within a single identifier.
+vocabulary.set('S aO2', '动脉血氧饱和度（规范写作SaO₂）');
+
 const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const keys = [...vocabulary.keys()].sort((a, b) => b.length - a.length);
 const expression = keys.map(escapePattern).join('|');
@@ -635,6 +709,10 @@ const termPattern = new RegExp('https?://[^\\s\\u3000-\\u9fff，。；）)]+|' +
 const oneLetterUnits = new Set(['d', 'h', 's', 'g', 'J', 'U', 'L', 'l']);
 
 function meaning(key, local, context, left, right) {
+  if (key === 'Vt') return '潮气量';
+  if (key === 'PE' && /内源性\s*$/.test(left) && /PEEP/.test(local + context)) return '';
+  if (key === 'pmol/L' && /肌酐|0\.3mg\/dl/i.test(local + context)) return '皮摩尔每升，此处肌酐阈值的正确单位是微摩尔每升（μmol/L）';
+  if (key === 'PO' && !/氧分压|血气|PCO/.test(local)) return '';
   const compactKey = key.replace(/-/g, '');
   if (/^[A-E]{2,}$/.test(compactKey)) {
     const namesOptions = /(?:答案|参考|应选|可选|选项|拟选|选择|答|选)\s*[为是：:（(、，,]*\s*$/.test(left);
@@ -642,13 +720,16 @@ function meaning(key, local, context, left, right) {
     if (['ABC', 'CAB', 'A-B-C', 'C-A-B'].includes(key) &&
         !/复苏|按压|通气|气道|骤停|生命支持|抢救|心肺|CPR|BLS/.test(local + context)) return '';
   }
-  if ((key === 'CI' && (/^[-⁻]/.test(right) || /氯离子/.test(local))) ||
-      (key === 'TTP' && /正压通气使TTP|ITP下降/.test(local))) return '';
-  if (key === 'CO' && /CO[,，][\s。、]*(?:潴留|排除|排出)|排出CO[,，]/.test(local)) return '';
+  if (key === 'CI' && /^[-−]/.test(right) && /离子|内流|外流|细胞内/.test(local)) return '疑指氯离子（规范写作Cl⁻）';
+  if (key === 'TTP' && /正压通气使TTP|TTP\d*下降.*跨壁压/.test(local)) return '疑指胸腔内压（ITP）';
+  if (key === 'CO' && /^[,，.]/.test(right) && (
+    /^[,，.]\s*(?:潴留|排除|排出|吸入过多|分压|清除|的清除|产生|生成量|压力梯度|纠正高碳酸)/.test(right) ||
+    /呼吸系统排出$/.test(left) || /ECCO[,，]R主要目的是清除$/.test(left) || /代谢产物堆积/.test(right)
+  )) return '此处疑指二氧化碳（CO₂）';
   if (key === 'CI' && /置信区间|可信区间|95%/.test(local) && /置信|区间/.test(local + context)) return '置信区间';
   if (key === 'B2' && /β|激动剂/.test(left.slice(-8) + right.slice(0,8))) return '';
   if (/^B(1|2|6|12)$/.test(key) && !/维生素|缺乏|营养|烟酸|硫胺|吡哆|核黄|钴胺|摄取|中毒性惊厥/.test(local + context)) return '';
-  if (key === 'AC' && !/辅助|通气|呼吸机/.test(local + context)) return '';
+  if ((key === 'AC' || key === 'A/C') && !/辅助|通气|呼吸机|后备频率/.test(local + context)) return '';
   if (key === 'ROC' && !/VDC|通道|Ca|兴奋性氨基酸/.test(local + context)) return '';
   if (key === 'GS' && /^生理盐水/.test(right)) return '通常指葡萄糖溶液，原题与“生理盐水”连写，用语存疑';
   if (key === 'PH' && (/^[\s=<＞<>≤≥]*[0-9]/.test(right) || /酸碱|酸中毒|碱中毒/.test(local))) return '酸碱度（通常写作pH）';
