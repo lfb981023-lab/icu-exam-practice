@@ -138,3 +138,30 @@ test('all imported questions have option-level explanations with honest textbook
     assert.deepEqual(saved.selected,selected,q.id);assert.equal(saved.attempts,4);assert.equal(saved.at,raw[q.id].at);
   }
 });
+
+test('course papers preserve all three sequences and score only eligible questions', () => {
+  const load = file => JSON.parse(readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8'));
+  const papers = load('course-papers.json');
+  const ids = new Set(['questions.json', 'focus-questions.json', 'past-papers.json'].flatMap(file => load(file).questions.map(q => q.id)));
+  assert.equal(papers.modules.length, 3);
+  for (const module of papers.modules) {
+    const questions = papers.questions.filter(q => q.module === module.id);
+    assert.deepEqual(questions.map(q => q.source.ordinal), Array.from({length:100}, (_,i) => i+1));
+    assert.equal(questions.filter(q => q.type === 'multiple').length, 10);
+    for (const q of questions) {
+      assert.ok(!ids.has(q.id), q.id);
+      ids.add(q.id);
+      assert.ok(q.stem && q.rationale && q.source.url.startsWith('https://ks.wjx.com/vm/'), q.id);
+      assert.equal(gradeQuestion(q.answers, q), q.referenceStatus ? null : true, q.id);
+    }
+  }
+  assert.equal(ids.size, 2222);
+});
+
+test('medical abbreviations respect case, clinical context and preexisting Chinese names', async () => {
+  const {abbreviationEntries, expandAbbreviations} = await import('../dist/abbreviations.js');
+  assert.equal(abbreviationEntries('CO降低','血流动力学、心输出量')[0].fullName, '心输出量');
+  assert.equal(abbreviationEntries('CO中毒')[0].fullName, '一氧化碳');
+  assert.match(expandAbbreviations('监测PaCO₂与PEEP'), /PaCO₂（动脉血二氧化碳分压）/);
+  assert.equal(expandAbbreviations('心肺复苏（CPR）'), '心肺复苏（CPR）');
+});

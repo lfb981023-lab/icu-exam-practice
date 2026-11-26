@@ -2,7 +2,7 @@
   "id": "/",
   "name": "重症医学每日练习",
   "short_name": "重症刷题",
-  "description": "1000道考点专项模拟、300道原有模拟题与622道历年题，分开练习并复习错题。",
+  "description": "三份公共课模拟卷、考点专项模拟、原有模拟题与历年真题，支持参考答案解析及中文缩写释义。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "/?source=homescreen",

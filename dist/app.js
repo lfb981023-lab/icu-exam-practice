@@ -1,11 +1,13 @@
-import {answerKeys, canGrade, gradeQuestion, sanitizeHistory, filterQuestions, summary, shuffle} from './core.js?v=8';
+import {abbreviationEntries, expandAbbreviations} from './abbreviations.js?v=1';
+import {answerKeys, canGrade, gradeQuestion, sanitizeHistory, filterQuestions, summary, shuffle} from './core.js?v=9';
 const $ = s => document.querySelector(s);
 const KEY = 'icu.study.v1';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const bankInfo = {focus:{title:'考点专项模拟',short:'考点专项',file:'focus-questions.json',description:'依据完整版教材与课程考点 · 95 考点 · 600 单选 / 400 多选'},mock:{title:'原有模拟题',short:'原有模拟',file:'questions.json',description:'依据《实用重症医学》第2版指定删减范围 · 60 章'},past:{title:'历年真题（用户提供）',short:'历年真题',file:'past-papers.json',description:'来源：《危急重症题.doc》 · 622题均含解答分析与教材核对'}};
+const bankInfo = {papers:{title:'公共课模拟卷',short:'公共课模拟卷',file:'course-papers.json',description:'问卷星模拟卷一、二、三 · 每卷90道单选、10道多选 · 按卷筛选练习'},focus:{title:'考点专项模拟',short:'考点专项',file:'focus-questions.json',description:'依据完整版教材与课程考点 · 95 考点 · 600 单选 / 400 多选'},mock:{title:'原有模拟题',short:'原有模拟',file:'questions.json',description:'依据《实用重症医学》第2版指定删减范围 · 60 章'},past:{title:'历年真题（用户提供）',short:'历年真题',file:'past-papers.json',description:'来源：《危急重症题.doc》 · 622题均含解答分析与教材核对'}};
 let banks={}, bank='mock', data, byId, history={}, unavailableHistory={}, pool=[], index=0, view='practice', mode='sequence', bankStates={};
 let filters={module:'all',chapter:'all',point:'all',type:'all',unanswered:false,referenceOnly:false};
 let selected=new Set(), submitted=false, toastTimer, restored=null, canSave=true;
+const isPaper = () => bank === 'papers';
 const isPast = () => bank==='past';
 const isFocus = () => bank==='focus';
 const emptyFilters = () => ({module:'all',chapter:'all',point:'all',type:'all',unanswered:false,referenceOnly:false});
@@ -31,8 +33,8 @@ function renderBankControls(){
   document.querySelectorAll('[data-bank]').forEach(b=>b.addEventListener('click',()=>setBank(b.dataset.bank)));
   $('#bank-description').textContent=bankInfo[bank].description+(isPast()&&data.questions.some(q=>q.referenceStatus)?' · 已为 '+data.questions.filter(q=>q.referenceStatus).length+' 道疑义题补充参考答案与依据':'');
   $('#bank-era-note').hidden=!isPast();$('#reference-only-label').hidden=!isPast();
-  $('#side-scope-hint').textContent=isPast()?'按原题顺序':isFocus()?'按考点巩固':'按章节巩固';
-  $('#scope-filter-label').textContent=isPast()?'题目分组':isFocus()?'考点':'章节';
+  $('#side-scope-hint').textContent=isPaper()?'选择试卷':isPast()?'按原题顺序':isFocus()?'按考点巩固':'按章节巩固';
+  $('#scope-filter-label').textContent=isPaper()?'试卷及题段':isPast()?'题目分组':isFocus()?'考点':'章节';
   $('#progress-bank-title').textContent=bankInfo[bank].title+' · 学习进度';
   $('#progress-description').textContent=isPast()?'按各题标注的原答案或参考答案记录最近一次提交；有歧义或条件不全的题不计分。':'统计每题最近一次提交。答错的知识点，值得再看一眼。';
   $('#reset-progress').textContent='清空本题库记录';
@@ -78,8 +80,8 @@ function renderChapterOptions(){
   }else{
     const chapters=data.chapters.filter(c=>filters.module==='all'||c.module===filters.module);
     if(!chapters.some(c=>String(c.chapter)===filters.chapter))filters.chapter='all';
-    const allLabel=isPast()?'全部题目分组':filters.module==='all'?'全部 '+data.chapters.length+' 章':'本模块全部章节';
-    $('#chapter-filter').innerHTML='<option value="all">'+allLabel+'</option>'+chapters.map(c=>`<option value="${c.chapter}">${isPast()?'':'第'+c.chapter+'章 · '}${esc(c.title)}</option>`).join('');
+    const allLabel=isPaper()?'全部题段':isPast()?'全部题目分组':filters.module==='all'?'全部 '+data.chapters.length+' 章':'本模块全部章节';
+    $('#chapter-filter').innerHTML='<option value="all">'+allLabel+'</option>'+chapters.map(c=>`<option value="${c.chapter}">${isPast()||isPaper()?'':'第'+c.chapter+'章 · '}${esc(c.title)}</option>`).join('');
     $('#chapter-filter').value=filters.chapter;
   }
   $('#type-filter').value=filters.type;
@@ -104,7 +106,7 @@ function setView(next){
 function renderQuestion(){
   stats();const q=pool[index];
   const chapter=data.chapters.find(c=>String(c.chapter)===filters.chapter);
-  const scope=isFocus()?(filters.point==='all'?(activeModule()?.title||'全部考点'):'考点 '+filters.point):filters.chapter==='all'?(activeModule()?.title||'全部范围'):(isPast()?chapter?.title||'所选分组':'第'+filters.chapter+'章');
+  const scope=isFocus()?(filters.point==='all'?(activeModule()?.title||'全部考点'):'考点 '+filters.point):filters.chapter==='all'?(activeModule()?.title||'全部范围'):(isPast()||isPaper()?chapter?.title||'所选分组':'第'+filters.chapter+'章');
   $('#session-label').textContent=bankInfo[bank].short+' · '+(view==='wrong'?'错题复习':mode==='random'?'随机练习 · '+pool.length+'题':'顺序练习')+' · '+scope+(filters.unanswered?' · 本轮未做题':'')+(filters.referenceOnly?' · 补充参考答案':'');
   $('#sequence-button').hidden=mode!=='random';
   $('#question-card').hidden=!q;$('#empty-state').hidden=!!q;$('#question-nav').hidden=!q;
@@ -112,9 +114,9 @@ function renderQuestion(){
   selected=new Set(history[q.id]?.selected||[]);submitted=!!history[q.id];
   const noOptions=!q.options?.length, unknown=q.type==='unknown';
   const typeLabel=q.type==='single'?'单选题':q.type==='multiple'?'多选题':'题型待核对';
-  const sourceLabel=isPast()?`${esc(q.source?.section||'原文件')} · 原题号 ${esc(q.source?.number??'—')} · 收录序号 ${esc(q.source?.ordinal??'—')}`:`${isFocus()?`考点 ${esc(q.pointId)} · ${esc(q.pointTitle)}<br>`:''}第 ${q.chapter} 章 · ${esc(q.chapterTitle)}`;
+  const sourceLabel=isPaper()?`${esc(q.source.paperTitle)} · 第 ${esc(q.source.ordinal)} 题`:isPast()?`${esc(q.source?.section||'原文件')} · 原题号 ${esc(q.source?.number??'—')} · 收录序号 ${esc(q.source?.ordinal??'—')}`:`${isFocus()?`考点 ${esc(q.pointId)} · ${esc(q.pointTitle)}<br>`:''}第 ${q.chapter} 章 · ${esc(q.chapterTitle)}`;
   const instruction=noOptions?'这道题的选项格式不完整，可查看原题与参考说明；暂不计分。':unknown?'题型或选项存在疑义，可选择后查看参考说明；暂不计分。':q.type==='single'?'请选择一个答案，点击后查看反馈。':'可选择多个答案，选完后提交；可判分题须全部选对。';
-  $('#question-card').innerHTML=`<div class="question-meta"><div class="question-tags"><span class="pill bank-pill">${bankInfo[bank].short}</span><span class="pill ${q.type==='multiple'?'multiple':''}">${typeLabel}</span>${q.referenceStatus?'<span class="pill reference-pill">已补参考答案</span>':''}${!canGrade(q)?'<span class="pill review-pill">条件待核对 · 不计分</span>':`<span class="difficulty">${esc(q.difficulty)}</span>`}</div><span class="question-id">${esc(q.id.toUpperCase())}</span></div><div class="chapter-name">${sourceLabel}</div><h2 id="question-title">${esc(q.stem||'原题格式待核对，请查看来源内容')}</h2><p class="instruction">${instruction}</p><div class="options" role="group" aria-label="答案选项"></div><div class="submit-row" id="submit-row" ${q.type==='single'&&!noOptions?'hidden':''}><small id="selection-count"></small><button class="primary-button" id="submit-answer">${noOptions?'查看原题':canGrade(q)?'提交答案':'查看原题与标记'}</button></div><div id="feedback-slot"></div>`;
+  $('#question-card').innerHTML=`<div class="question-meta"><div class="question-tags"><span class="pill bank-pill">${bankInfo[bank].short}</span><span class="pill ${q.type==='multiple'?'multiple':''}">${typeLabel}</span>${isPast()&&q.referenceStatus?'<span class="pill reference-pill">已补参考答案</span>':''}${!canGrade(q)?'<span class="pill review-pill">条件待核对 · 不计分</span>':`<span class="difficulty">${esc(q.difficulty)}</span>`}</div><span class="question-id">${esc(q.id.toUpperCase())}</span></div><div class="chapter-name">${sourceLabel}</div><h2 id="question-title">${esc(q.stem||'原题格式待核对，请查看来源内容')}</h2><p class="instruction">${instruction}</p><div class="options" role="group" aria-label="答案选项"></div>${glossary([q.pointTitle,q.chapterTitle,q.stem,...q.options.map(option=>option.text)],glossaryContext(q),'本题缩写')}<div class="submit-row" id="submit-row" ${q.type==='single'&&!noOptions?'hidden':''}><small id="selection-count"></small><button class="primary-button" id="submit-answer">${noOptions?'查看原题':canGrade(q)?'提交答案':isPaper()?'查看参考答案':'查看原题与标记'}</button></div><div id="feedback-slot"></div>`;
   $('#submit-answer').addEventListener('click',submit);paintOptions();if(submitted)showFeedback(false);
   $('#position-label').textContent=(index+1)+' / '+pool.length;$('#prev-button').disabled=index===0;$('#next-button').textContent=index===pool.length-1?'查看进度 →':'下一题 →';
 }
@@ -135,6 +137,37 @@ function submit(){
   const old=history[q.id];submitted=true;
   history[q.id]={selected:[...selected].sort(),correct:gradeQuestion([...selected],q),attempts:(old?.attempts||0)+1,at:new Date().toISOString(),...(noOptions?{reviewed:true}:{})};
   paintOptions();showFeedback(true);stats();moduleButtons();save();
+}
+function glossaryContext(q) {
+  return [q.stem, q.chapterTitle, q.pointTitle].filter(Boolean).join('。');
+}
+function glossary(passages, context, title) {
+  const terms = new Map();
+  for (const passage of passages) {
+    for (const entry of abbreviationEntries(passage, context)) {
+      terms.set(entry.term + '|' + entry.fullName, entry);
+    }
+  }
+  if (!terms.size) return '';
+  const items = [...terms.values()].map(({term, fullName}) =>
+    `<li><b>${esc(term)}</b>　${esc(fullName)}</li>`).join('');
+  return `<details class="term-glossary"><summary>${esc(title)} · ${terms.size} 项</summary><ul>${items}</ul></details>`;
+}
+function annotateFeedback(q) {
+  const panel = $('#feedback-slot');
+  const context = glossaryContext(q);
+  for (const element of panel.querySelectorAll('.rationale, .knowledge-box p, .option-analysis dd, .textbook-note, .version-note, .reference-sources li p')) {
+    for (const node of element.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) node.textContent = expandAbbreviations(node.textContent, context);
+    }
+  }
+  for (const link of panel.querySelectorAll('.reference-sources a')) {
+    link.textContent = expandAbbreviations(link.textContent, context);
+  }
+  for (const element of panel.querySelectorAll('blockquote, .original-source pre')) {
+    const excerpt = element.querySelector('p')?.textContent || element.textContent;
+    element.insertAdjacentHTML('afterend', glossary([excerpt], context, '原文缩写'));
+  }
 }
 function sourceMarkup(sources=[]){
   const seen=new Set();return sources.map(s=>{
@@ -157,7 +190,7 @@ function detailedExplanationMarkup(q){
   const labels={direct:'教材直接支持',related:'教材提供相关依据',not_found:'未找到直接对应原文',version_difference:'教材与题目存在版本差异'};
   const status=labels[e.textbookStatus]||'教材核对说明';
   const options=new Map(q.options.map(o=>[o.key,o.text]));
-  return `<section class="past-explanation" aria-label="逐题解答分析"><h3 class="explanation-heading">解答结论</h3><div class="knowledge-box explanation-conclusion"><p>${esc(e.conclusion)}</p></div><h3 class="explanation-heading">为什么这样选</h3><p class="rationale">${esc(e.reasoning)}</p>${e.optionAnalysis?.length?`<details class="option-analysis" open><summary>逐项辨析</summary><dl>${e.optionAnalysis.map(o=>`<div><dt><b>${esc(o.key)}</b><span>${esc(options.get(o.key)||'原选项')}</span></dt><dd>${esc(o.analysis)}</dd></div>`).join('')}</dl></details>`:''}<div class="knowledge-box"><strong>记住这一点</strong><p>${esc(e.memory)}</p></div><div class="source-heading"><h3>教材怎么说</h3><small>${esc(status)}</small></div><p class="textbook-note">${esc(e.textbookNote)}</p>${sourceMarkup(e.sources)}${e.externalSources?.length?`<details class="external-references" open><summary>补充核对资料（非教材原文）</summary><ul class="reference-sources">${referenceSourcesMarkup(e.externalSources)}</ul></details>`:''}${e.answerReview?.status!=='agree'?`<div class="version-note answer-review"><b>答案核对</b> · ${esc(e.answerReview.reason)}</div>`:''}${q.referenceSources?.length?`<details class="legacy-references"><summary>其他核对依据</summary><ul class="reference-sources">${referenceSourcesMarkup(q.referenceSources)}</ul></details>`:''}</section>`;
+  return `<section class="past-explanation" aria-label="逐题解答分析"><h3 class="explanation-heading">解答结论</h3><div class="knowledge-box explanation-conclusion"><p>${esc(e.conclusion)}</p></div><h3 class="explanation-heading">为什么这样选</h3><p class="rationale">${esc(e.reasoning)}</p>${e.optionAnalysis?.length?`<details class="option-analysis" open><summary>逐项辨析</summary><dl>${e.optionAnalysis.map(o=>`<div><dt><b>${esc(o.key)}</b><span>${esc(options.get(o.key)||'原选项')}</span></dt><dd>${esc(o.analysis)}</dd></div>`).join('')}</dl></details>`:''}<div class="knowledge-box"><strong>记住这一点</strong><p>${esc(e.memory)}</p></div><div class="source-heading"><h3>教材怎么说</h3><small>${esc(status)}</small></div><p class="textbook-note">${esc(e.textbookNote)}</p>${sourceMarkup(e.sources)}${e.externalSources?.length?`<details class="external-references" open><summary>补充核对资料（非教材原文）</summary><ul class="reference-sources">${referenceSourcesMarkup(e.externalSources)}</ul></details>`:''}${e.answerReview&&e.answerReview.status!=='agree'?`<div class="version-note answer-review"><b>答案核对</b> · ${esc(e.answerReview.reason)}</div>`:''}${q.referenceSources?.length?`<details class="legacy-references"><summary>其他核对依据</summary><ul class="reference-sources">${referenceSourcesMarkup(q.referenceSources)}</ul></details>`:''}</section>`;
 }
 function pastFeedback(q,correct){
   const ungraded=correct===null, hasReference=!!q.referenceStatus;
@@ -168,14 +201,30 @@ function pastFeedback(q,correct){
   const reference=q.detailedExplanation?detailedExplanationMarkup(q):hasReference?`<div class="knowledge-box reference-answer"><strong>补充参考答案${!ungraded?' · '+esc(answerKeys(q).join('、')):''}</strong><p>${esc(q.referenceAnswerText)}</p></div><h3 class="explanation-heading">核对说明</h3><p class="rationale">${esc(q.referenceRationale)}</p>${q.referenceSources?.length?`<h3 class="explanation-heading">参考依据</h3><ul class="reference-sources">${referenceSourcesMarkup(q.referenceSources)}</ul>`:''}`:`<h3 class="explanation-heading">原文件解析</h3><p class="rationale">${esc(q.rationale||'原文件未附独立解析。请结合教材核对，不将原答案标记直接视为现行临床结论。')}</p>${q.knowledge?`<div class="knowledge-box"><strong>原文件知识点</strong><p>${esc(q.knowledge)}</p></div>`:''}`;
   return `<section class="feedback" aria-label="作答反馈与原题来源"><div class="result-banner ${ungraded?'neutral':correct?'':'incorrect'}" role="status"><span class="result-symbol" aria-hidden="true">${ungraded?'?':correct?'✓':'×'}</span><div><strong>${title}</strong><small>${esc(detail)}</small></div></div><p class="answer-line">你的选择 <b>${[...selected].sort().join('、')||'已查看原题'}</b><br>${hasReference?'原文件标记（供对照）':ungraded?'原文件标记（待核对）':'原文件答案'} <b>${esc(answerText)}</b></p>${reference}${!hasReference&&!ungraded&&q.answerNote?`<div class="version-note">${esc(q.answerNote)}</div>`:''}<details class="original-source"><summary>查看原题及答案标记</summary><p class="source-page">${esc(q.source?.document||'危急重症题.doc')} · ${esc(q.source?.section||'原文件')} · 原题号 ${esc(q.source?.number??'—')} · 收录序号 ${esc(q.source?.ordinal??'—')}</p><pre>${esc(raw||'原题内容未能提取')}</pre></details>${q.note?`<div class="version-note"><b>原题提示</b> · ${esc(q.note)}</div>`:''}<div class="feedback-actions"><button class="quiet-button" id="retry-question">↻ 遮住反馈，再练一次</button></div></section>`;
 }
+function paperFeedback(q, correct) {
+  const graded = correct !== null;
+  const message = graded ? (correct ? '与参考答案一致' : '与参考答案不一致') : '本题有条件或版本差异，暂不计分';
+  const list = q.answers.join('、') || '见解析';
+  const textbook = q.sources?.length ? `<h3 class="explanation-heading">相关教材摘录</h3>${sourceMarkup(q.sources)}` : '';
+  const references = q.externalSources?.length ? `<details class="external-references"><summary>补充参考资料</summary><ul class="reference-sources">${referenceSourcesMarkup(q.externalSources)}</ul></details>` : '';
+  const memory = q.knowledge ? `<div class="knowledge-box"><strong>记忆要点</strong><p>${esc(q.knowledge)}</p></div>` : '';
+  return `<section class="feedback" aria-label="模拟卷参考答案与解析">
+    <div class="result-banner ${graded ? (correct ? '' : 'incorrect') : 'neutral'}" role="status"><span class="result-symbol">${graded ? (correct ? '✓' : '×') : '?'}</span><strong>${message}</strong></div>
+    <p class="answer-line">你的选择 <b>${esc([...selected].sort().join('、'))}</b><br>${graded ? '参考答案' : '参考方向'} <b>${esc(list)}</b></p>
+    <h3 class="explanation-heading">答案解析</h3><p class="rationale">${esc(q.rationale)}</p>${memory}${textbook}${references}
+    <p class="paper-origin"><a href="${esc(q.source.url)}" target="_blank" rel="noopener noreferrer">查看问卷星原卷</a> · 第 ${esc(q.source.ordinal)} 题 · 参考答案由本题库整理</p>
+    <div class="feedback-actions"><button class="quiet-button" id="retry-question">↻ 遮住解析，再练一次</button></div></section>`;
+}
 function showFeedback(announce){
   const q=pool[index],correct=gradeQuestion([...selected],q);
-  if(isPast())$('#feedback-slot').innerHTML=pastFeedback(q,correct);
+  if(isPaper())$('#feedback-slot').innerHTML=paperFeedback(q,correct);
+  else if(isPast())$('#feedback-slot').innerHTML=pastFeedback(q,correct);
   else{
     const missed=q.answers.filter(a=>!selected.has(a)),extras=[...selected].filter(a=>!q.answers.includes(a));
     const detail=correct?'这道题的关键条件，你判断对了。':q.type==='multiple'?[missed.length?'漏选 '+missed.join('、'):'',extras.length?'多选/错选 '+extras.join('、'):''].filter(Boolean).join('；'):'看看哪个条件改变了判断。';
     $('#feedback-slot').innerHTML=`<section class="feedback" aria-label="作答反馈与教材知识"><div class="result-banner ${correct?'':'incorrect'}" role="status"><span class="result-symbol" aria-hidden="true">${correct?'✓':'×'}</span><div><strong>${correct?'回答正确':'本题未答对'}</strong><small>${esc(detail)}</small></div></div><p class="answer-line">你的答案 <b>${[...selected].sort().join('、')}</b>　 ·　 正确答案 <b>${q.answers.join('、')}</b></p><h3 class="explanation-heading">答案解析</h3><p class="rationale">${esc(q.rationale)}</p><div class="knowledge-box"><strong>这一题，记住这一点</strong><p>${esc(q.knowledge)}</p></div><div class="source-heading"><h3>教材原文摘录</h3><small>来源：《实用重症医学》第2版</small></div>${sourceMarkup(q.sources)}${q.note?`<div class="version-note"><b>版本提示</b> · ${esc(q.note)}</div>`:''}<div class="feedback-actions"><button class="quiet-button" id="retry-question">↻ 遮住解析，再答一次</button></div></section>`;
   }
+  annotateFeedback(q);
   $('#retry-question').addEventListener('click',()=>{selected=new Set();submitted=false;$('#feedback-slot').innerHTML='';paintOptions();$('#question-title').scrollIntoView({behavior:'smooth',block:'start'});});
   if(announce){const banner=$('.result-banner');if(banner.getBoundingClientRect().bottom>innerHeight-15)banner.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});}
 }
@@ -187,7 +236,7 @@ function renderProgress(){
 function renderNotes(){
   const notes=data.notes||[];$('#supplement-notes').hidden=!isPast()||!notes.length;
   $('#notes-title').textContent='原文件附加复习笔记 · '+notes.length+' 条';
-  $('#notes-list').innerHTML=notes.map(n=>`<details class="supplement-item"><summary>${esc(n.number)}. ${esc(n.title||'原文笔记')}</summary><p>${esc(n.text)}</p>${n.reviewNote||n.note||n.issue||n.reason?`<div class="version-note">${esc(n.reviewNote||n.note||n.issue||n.reason)}</div>`:''}</details>`).join('');
+  $('#notes-list').innerHTML=notes.map(n=>`<details class="supplement-item"><summary>${esc(n.number)}. ${esc(n.title||'原文笔记')}</summary><p>${esc(n.text)}</p>${glossary([n.title,n.text,n.reviewNote,n.note,n.issue,n.reason],n.title,'笔记缩写')}${n.reviewNote||n.note||n.issue||n.reason?`<div class="version-note">${esc(n.reviewNote||n.note||n.issue||n.reason)}</div>`:''}</details>`).join('');
 }
 function bindings(){
   document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
@@ -207,7 +256,7 @@ function closeAbout(){const d=$('#about-dialog');if(typeof d.close==='function')
 $('#about-open').addEventListener('click',()=>{const d=$('#about-dialog');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');});
 $('#about-close').addEventListener('click',closeAbout);$('#about-done').addEventListener('click',closeAbout);
 $('#about-dialog').addEventListener('click',e=>{if(e.target===$('#about-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeAbout();}});
-async function loadBank(file){const response=await fetch(file+'?v=8');if(!response.ok)throw Error(file+' 加载失败');const loaded=await response.json();if(!Array.isArray(loaded.questions)||!loaded.questions.length)throw Error(file+' 尚未准备好');return loaded;}
+async function loadBank(file){const response=await fetch(file+'?v=9');if(!response.ok)throw Error(file+' 加载失败');const loaded=await response.json();if(!Array.isArray(loaded.questions)||!loaded.questions.length)throw Error(file+' 尚未准备好');return loaded;}
 async function init(){
   try{
     const bankIds=Object.keys(bankInfo);
@@ -221,7 +270,7 @@ async function init(){
     history=sanitizeHistory(restored?.history,allQuestions);
     if(restored?.history&&typeof restored.history==='object'&&!Array.isArray(restored.history))for(const [id,h] of Object.entries(restored.history))if(!byId.has(id))unavailableHistory[id]=h;
     bankStates=restored?.bankStates&&typeof restored.bankStates==='object'&&!Array.isArray(restored.bankStates)?restored.bankStates:{};
-    const oldBank=Object.prototype.hasOwnProperty.call(bankInfo,restored?.bank)?restored.bank:restored?'mock':'focus';
+    const oldBank=Object.prototype.hasOwnProperty.call(bankInfo,restored?.bank)?restored.bank:restored?'mock':'papers';
     if(!bankStates[oldBank]&&restored)bankStates[oldBank]={filters:restored.filters,mode:restored.mode,queue:restored.queue,current:restored.current,view:restored.view};
     bank=banks[oldBank]?oldBank:bankIds.find(id=>banks[id]);data=banks[bank];
     $('#bank-total-label').textContent=Object.keys(banks).map(id=>banks[id].questions.length+' '+bankInfo[id].short).join(' / ');
