@@ -6,17 +6,19 @@
  * those windows; their versioned assets remain available in previous caches.
  */
 const CACHE_PREFIX = 'icu-study-offline-';
-const CACHE_VERSION = 'v7';
-const APP_RELEASE = '2026.11.27.2';
+const CACHE_VERSION = 'v8';
+const APP_RELEASE = '2026.12.03.1';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const ASSETS = [
   {path: '/', kind: 'html'},
-  {path: '/app.js?v=10', kind: 'js'},
+  {path: '/app.js?v=11', kind: 'js'},
+  {path: '/emergency-exams.json?v=9', kind: 'bank'},
+  {path: '/emergency-collection.json?v=9', kind: 'bank'},
   {path: '/course-papers.json?v=9', kind: 'bank'},
-  {path: '/abbreviations.js?v=2', kind: 'js'},
-  {path: '/core.js?v=9', kind: 'js'},
-  {path: '/style.css?v=9', kind: 'css'},
-  {path: '/install.js?v=6', kind: 'js'},
+  {path: '/abbreviations.js?v=3', kind: 'js'},
+  {path: '/core.js?v=10', kind: 'js'},
+  {path: '/style.css?v=10', kind: 'css'},
+  {path: '/install.js?v=7', kind: 'js'},
   {path: '/questions.json?v=9', kind: 'bank'},
   {path: '/past-papers.json?v=9', kind: 'bank'},
   {path: '/focus-questions.json?v=9', kind: 'bank'},
@@ -50,8 +52,8 @@ async function validate(response, asset) {
   const body = await response.clone().text();
   if (asset.kind === 'html') {
     if (type !== 'text/html' || !/<html\b/i.test(body) ||
-        !body.includes('app.js?v=10') || !body.includes('style.css?v=9') ||
-        !body.includes('install.js?v=6')) throw new Error('Unexpected app version');
+        !body.includes('app.js?v=11') || !body.includes('style.css?v=10') ||
+        !body.includes('install.js?v=7')) throw new Error('Unexpected app version');
     return;
   }
   if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(body)) throw new Error('Unexpected HTML error page');

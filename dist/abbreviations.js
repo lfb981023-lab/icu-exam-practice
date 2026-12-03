@@ -699,12 +699,113 @@ TcPO|经皮氧分压（规范写作TcPO₂）
 TPCO|疑指经皮二氧化碳分压（TcPCO₂）
 etPCOz|呼气末二氧化碳分压（规范写作EtCO₂）
 `);
+// Question papers use both standard clinical notation and a few explicit source spellings.
+addGroup(`
+WBC|白细胞计数
+P|脉搏频率
+T|体温
+N|中性粒细胞百分比
+AB型|AB血型（红细胞表面同时有A、B抗原）
+RBC|红细胞计数
+PLT|血小板计数
+RBBB|右束支传导阻滞
+IRBBB iRBBB|不完全性右束支传导阻滞
+NRBBB|原卷写作NRBBB，在肺栓塞心电图语境中疑指不完全性右束支传导阻滞（IRBBB）
+LBBB|左束支传导阻滞
+cTnI CTnI CTnl|心肌肌钙蛋白I
+cTnT CTnT|心肌肌钙蛋白T
+cTnI/T|心肌肌钙蛋白I和T
+BNP|B型利钠肽（脑钠肽）
+NT-proBNP|N末端B型利钠肽原
+PTH|甲状旁腺激素
+ACTH|促肾上腺皮质激素
+GH|生长激素
+ADP|二磷酸腺苷
+FT3|游离三碘甲状腺原氨酸
+PTU|丙硫氧嘧啶
+hCG HCG|人绒毛膜促性腺激素
+β-hCG β-HCG B-hCG|人绒毛膜促性腺激素β亚单位
+ALT GPT|丙氨酸氨基转移酶
+AST GOT|天门冬氨酸氨基转移酶
+LDH|乳酸脱氢酶
+LDL|低密度脂蛋白
+FDP|纤维蛋白（原）降解产物
+D-Dimer D-dimer|D-二聚体
+NSE|神经元特异性烯醇化酶
+CEA|癌胚抗原
+A/G|血清白蛋白与球蛋白的比值
+BCAA|支链氨基酸
+pHi|胃肠黏膜内酸碱度
+RFI|肾衰竭指数
+CRF|慢性肾衰竭
+VD/VT|生理无效腔量与潮气量之比
+SSS|病态窦房结综合征
+PSVT|阵发性室上性心动过速
+UA/NSTEMI|不稳定型心绞痛或非ST段抬高型心肌梗死
+rt-PA rtPA|重组组织型纤溶酶原激活剂
+ICG|吲哚菁绿
+BSP|磺溴酞钠
+KUBX线 KUB|肾、输尿管和膀胱X线平片
+Swan-Gans Swan-Ganz Swan-Gans导管 Swan-Ganz导管|漂浮肺动脉导管
+PLS|长程生命支持
+ABBCS|气道、呼吸、大出血、循环和神志的快速评估法
+AMPLE|过敏史、用药史、既往病史及妊娠情况、末次进食、受伤经过的问诊口诀
+VIPCO|保持通气、输液、维护心泵功能、控制出血、手术处理的创伤救治程序
+CRASHPLAN CRASH-PLAN|按心脏、呼吸、腹部、脊柱、头颅、骨盆、四肢、动脉、神经顺序进行的创伤检查
+3Ls|重度哮喘使用糖皮质激素的传统口诀，指用药不宜太晚、剂量不宜太低、疗程不宜太长
+AHA/ASA AHA/AsA|美国心脏协会与美国卒中协会
+SⅠQⅢTⅢ S1Q3T3|Ⅰ导联出现S波，Ⅲ导联出现Q波及T波倒置
+TU融合|心电图T波与U波融合
+pCO2|二氧化碳分压
+SO2|血氧饱和度
+HbCO|碳氧血红蛋白
+Mg2+|镁离子
+NH3|氨
+NH4+|铵离子
+Pa02|动脉血氧分压（规范写作PaO₂）
+PaC02|动脉血二氧化碳分压（规范写作PaCO₂）
+Sa02|动脉血氧饱和度（规范写作SaO₂）
+AvF|加压左下肢单极导联（规范写作aVF）
+5-HT3 5-HT3受体|5-羟色胺3型受体
+VitD|维生素D
+VD3 VitD3|维生素D₃（胆钙化醇）
+VitB|B族维生素
+血RT|血常规检查
+Meta分析|荟萃分析
+g/L g/l|克每升
+ng/ml ng/mL|纳克每毫升
+pg/ml pg/mL|皮克每毫升
+ng/L|纳克每升
+mg/L|毫克每升
+g/kg|克每千克
+mg/kg mg/Kg|毫克每千克
+ml/h mL/h|毫升每小时
+mg/min|毫克每分钟
+mOsm/L|毫渗摩尔每升
+mEq/L|毫当量每升
+mm3|立方毫米
+U/L|单位每升
+umol/L|微摩尔每升
+nm|纳米
+AB|实际碳酸氢根浓度
+SB|标准碳酸氢根浓度
+BB|缓冲碱
+PTA|根据语境可指凝血酶原活动度或经皮腔内血管成形术
+AAA|芳香族氨基酸或腹主动脉瘤（按语境区分）
+DHF|舒张性心力衰竭或登革出血热（按语境区分）
+`);
+vocabulary.set('Crash Plan', vocabulary.get('CRASHPLAN'));
+vocabulary.set('CRASH PLAN', vocabulary.get('CRASHPLAN'));
+vocabulary.set('PaC0 2', '动脉血二氧化碳分压（规范写作PaCO₂）');
+
 // This spacing occurs in the original respiratory failure paper, within a single identifier.
 vocabulary.set('S aO2', '动脉血氧饱和度（规范写作SaO₂）');
 
 const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const keys = [...vocabulary.keys()].sort((a, b) => b.length - a.length);
-const expression = keys.map(escapePattern).join('|');
+// T37℃ is a temperature, while T3 and T4 in thyroid questions are hormone names.
+const temperaturePattern = 'T(?=\\s*\\d{2}(?:\\.\\d+)?\\s*(?:℃|°C))';
+const expression = temperaturePattern + '|' + keys.map(escapePattern).join('|');
 const termPattern = new RegExp('https?://[^\\s\\u3000-\\u9fff，。；）)]+|' + expression, 'g');
 const oneLetterUnits = new Set(['d', 'h', 's', 'g', 'J', 'U', 'L', 'l']);
 
@@ -713,6 +814,24 @@ function meaning(key, local, context, left, right) {
   if (key === 'PE' && /内源性\s*$/.test(left) && /PEEP/.test(local + context)) return '';
   if (key === 'pmol/L' && /肌酐|0\.3mg\/dl/i.test(local + context)) return '皮摩尔每升，此处肌酐阈值的正确单位是微摩尔每升（μmol/L）';
   if (key === 'PO' && !/氧分压|血气|PCO/.test(local)) return '';
+  if (key === 'P' && !/^\s*\d{2,3}\s*次\s*\/(?:分|min)/i.test(right)) return '';
+  if (key === 'N' && !(/^\s*\d+(?:\.\d+)?\s*[%％]/.test(right) && /白细胞|血常规|WBC|血细胞/.test(local + context))) return '';
+  if (key === 'T' && !/^\s*\d{2}(?:\.\d+)?\s*(?:℃|°C)/.test(right)) return '';
+  if (key === 'AB' || key === 'SB' || key === 'BB') {
+    if (/选[择项]?|参考答案|答案/.test(left.slice(-3))) return '';
+    if (key === 'AB' && (/^型/.test(right) || /血型|母婴|溶血病/.test(local + context))) return 'AB血型，红细胞表面同时有A和B抗原';
+    if (!/酸碱|酸中毒|碱中毒|血气|碳酸氢|缓冲碱|滴定|AB[和<>]SB|AB[降低升]+|SB[降低升]+/.test(local + context)) return '';
+  }
+  if (key === 'PTA' && /血钙|甲状旁腺/.test(local + context)) return '本题疑指甲状旁腺激素（PTH），原选项拼写存疑';
+  if (key === 'AAA') {
+    if (/氨基酸|BCAA|肝病/.test(local + context)) return '芳香族氨基酸';
+    if (/主动脉瘤|腹痛伴搏动性肿块/.test(local + context)) return '腹主动脉瘤';
+    return '';
+  }
+  if (key === 'DHF') {
+    if (/登革|骨痛热/.test(local + context)) return '登革出血热';
+    if (/急性DHF|心力衰竭|心衰|舒张功能|BNP|西地兰/.test(local + context)) return '舒张性心力衰竭';
+  }
   const compactKey = key.replace(/-/g, '');
   if (/^[A-E]{2,}$/.test(compactKey)) {
     const namesOptions = /(?:答案|参考|应选|可选|选项|拟选|选择|答|选)\s*[为是：:（(、，,]*\s*$/.test(left);

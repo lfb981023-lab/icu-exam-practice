@@ -36,3 +36,6 @@
 .term-glossary,.paper-origin{margin:12px 0;color:var(--muted);font-size:.84rem;line-height:1.65;overflow-wrap:anywhere}
 .term-glossary summary,.external-references summary{cursor:pointer;color:#24564d;font-weight:600}
 .term-glossary ul{list-style:none;padding:0;margin:7px 0}.term-glossary li{padding:3px 0}.term-glossary b{color:#193e46}.paper-origin a{color:#24564d}
+
+.archive-card #question-title,.archive-card .option-text,.archive-card .knowledge-box p,.archive-card .rationale{white-space:pre-line;overflow-wrap:anywhere}
+#archive-notes{margin-top:4px;text-decoration:underline;text-underline-offset:3px}

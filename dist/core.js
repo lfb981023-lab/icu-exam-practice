@@ -37,16 +37,26 @@ export function sanitizeHistory(raw, questions) {
   }
   return result;
 }
+export function inModule(q, module) {
+  return q.module === module || !!q.origins?.some(o => o.module === module);
+}
+
 export function filterQuestions(questions, history, filters, view) {
-  return questions.filter(q =>
-    (filters.module === 'all' || q.module === filters.module) &&
-    (filters.chapter === 'all' || q.chapter === Number(filters.chapter)) &&
+  const result = questions.filter(q =>
+    (filters.module === 'all' || inModule(q, filters.module)) &&
+    (filters.chapter === 'all' || q.chapter === Number(filters.chapter) || q.origins?.some(o => o.chapter === Number(filters.chapter))) &&
     (!filters.point || filters.point === 'all' || q.pointId === filters.point) &&
     (filters.type === 'all' || q.type === filters.type) &&
     (!filters.referenceOnly || !!q.referenceStatus) &&
     (!filters.unanswered || !history[q.id]) &&
     (view !== 'wrong' || (history[q.id] && history[q.id].correct === false))
   );
+  if (result[0]?.origins && (filters.module !== 'all' || filters.chapter !== 'all')) {
+    const order = q => q.origins.find(o => (filters.module === 'all' || o.module === filters.module) &&
+      (filters.chapter === 'all' || o.chapter === Number(filters.chapter)))?.order ?? Infinity;
+    result.sort((a,b) => order(a) - order(b));
+  }
+  return result;
 }
 export function summary(questions, history) {
   const done = questions.filter(q => history[q.id]);

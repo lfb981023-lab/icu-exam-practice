@@ -181,3 +181,37 @@ test('legacy questions resolve ventilator notation, source abbreviations and ECG
   assert.equal(abbreviationEntries(quote).find(entry => entry.term === 'ST').fullName, '生长抑素');
   assert.match(abbreviationEntries('心电图出现ST段抬高').find(entry => entry.term === 'ST').fullName, /心电图|心室/);
 });
+
+test('emergency sources keep original numbers, unique IDs and reliable grading', () => {
+  const load=file=>JSON.parse(readFileSync(new URL('../dist/'+file,import.meta.url),'utf8'));
+  const old=['questions.json','focus-questions.json','past-papers.json','course-papers.json'].flatMap(f=>load(f).questions);
+  const ids=new Set(old.map(q=>q.id));
+  const byOld=new Map(old.map(q=>[q.id,q]));
+  for(const file of ['emergency-exams.json','emergency-collection.json']){
+    const b=load(file);
+    assert.equal(b.questions.length,b.metadata.total);
+    assert.equal(b.questions.filter(canGrade).length,b.metadata.graded);
+    const chapterIds=new Map(b.chapters.map(c=>[c.chapter,c.module]));
+    for(const q of b.questions){
+      assert.ok(!ids.has(q.id),q.id);ids.add(q.id);
+      assert.ok(q.stem.trim()&&q.origins.length);
+      for(const o of q.origins){ assert.ok(o.file&&o.group&&o.number);assert.equal(chapterIds.get(o.chapter),o.module); }
+      assert.deepEqual(q.options.map(o=>o.key),[...new Set(q.options.map(o=>o.key))]);
+      if(q.legacyId)assert.ok(byOld.get(q.legacyId)?.detailedExplanation,q.id);
+      if(canGrade(q)) assert.equal(gradeQuestion(q.answers,q),true,q.id);
+      else assert.equal(gradeQuestion(q.answers,q),null,q.id);
+    }
+    for(const m of b.modules){
+      const selection=filterQuestions(b.questions,{}, {module:m.id,chapter:'all',type:'all'}, 'practice');
+      assert.deepEqual(new Set(selection.map(q=>q.id)),new Set(b.questions.filter(q=>q.origins.some(o=>o.module===m.id)).map(q=>q.id)));
+    }
+  }
+  const archive=load('emergency-exams.json');
+  const year=archive.modules.find(m=>m.title==='2016年');
+  assert.deepEqual(archive.questions.filter(q=>q.module===year.id).map(q=>Number(q.origins[0].number)),
+      [...Array.from({length:72},(_,i)=>i+1),84,85,86,87,88,89,90]);
+  assert.ok(archive.notes.some(n=>n.source.includes('2017')));
+  const bank=load('emergency-collection.json');
+  assert.ok(bank.questions.some(q=>q.type==='subjective'&&q.writtenAnswer));
+  assert.ok(bank.questions.some(q=>new Set(q.origins.map(o=>o.module)).size>1));
+});
