@@ -234,3 +234,32 @@ test('the recovery entry and every versioned offline asset match this release', 
     assert.equal(createHash('sha256').update(read(file)).digest('hex'),sha,file);
   }
 });
+
+
+test('last-year practice references five distinct sets of gradable original choices', async () => {
+  const {recallTopics}=await import('../dist/recall-topics.js');
+  assert.deepEqual(recallTopics.map(t=>t.id),['vent','icu','shock','toxic','acid']);
+  const files=['emergency-exams','emergency-collection','questions','focus-questions','course-papers','past-papers'];
+  const source=new Map();
+  for(const file of files){
+    const {questions}=JSON.parse(readFileSync(new URL('../dist/'+file+'.json',import.meta.url)));
+    for(const q of questions) source.set(q.id,{q,file});
+  }
+  const ids=recallTopics.flatMap(t=>t.questions);
+  assert.equal(new Set(ids).size,ids.length);
+  const covered=new Set();
+  for(const topic of recallTopics){
+    assert.ok(topic.title && topic.short && topic.questions.length);
+    for(const id of topic.questions){
+      const row=source.get(id);
+      assert.ok(row && canGrade(row.q),id);
+      covered.add(row.file);
+    }
+  }
+  assert.equal(covered.size,files.length);
+  const worker=readFileSync(new URL('../dist/sw.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
+  for(const [,path] of app.matchAll(/from '\.\/([^']+\?v=\d+)'/g)){
+    assert.ok(worker.includes("['/"+path+"', 'js', "),path+' must be in the offline shell');
+  }
+});

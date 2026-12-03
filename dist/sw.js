@@ -3,15 +3,16 @@
  * and bump its cache version and URL on both sides of a release.
  */
 const PREFIX = 'icu-study-offline-';
-const CACHE_NAME = PREFIX + 'v9';
-const APP_RELEASE = '2026.12.03.2';
+const CACHE_NAME = PREFIX + 'v10';
+const APP_RELEASE = '2026.12.03.3';
 const definitions = [
-  ['/', 'html', '6dd43c30831f0351a4a35aad465afdd2c4ab2184894466e7759e9e65697b6a92'],
-  ['/app.js?v=12', 'js', '8a113996f982e999b76734b9ede9aafe5539040c05955c1141abc395eb9fa1c1'],
+  ['/', 'html', 'af3a13d64523de74c4ee52d5a3ff43c86631da201b3aff280332366208a795c7'],
+  ['/recall-topics.js?v=1', 'js', '05b10119ab337c59557f2786018c4c0fa046cd00afbfb95f856791826be20bde'],
+  ['/app.js?v=13', 'js', '42f2db382b02555e0565055882c86665519625326e9e40cc9b712d22b2af78ce'],
   ['/install.js?v=8', 'js', '5cdf365f2daf945be68b96efa2ab458c195e5d760dcc83879b5e2e02cb9ebefd'],
   ['/abbreviations.js?v=3', 'js', '03f38041a3b97ef5c699b8d735e3d3088efa7abf1be7eb100c6e206a26150caf'],
-  ['/core.js?v=10', 'js', '5b4163c9762f6c289e8ad7db321d5dd83cec7c2c7c8bb70e8b1429ea6e3e10a3'],
-  ['/style.css?v=10', 'css', '4cc7cc550d94bade39ad5b8c733656b4cc302be012925aa57772b74ebc3ac8c3'],
+  ['/core.js?v=11', 'js', '1d25c5809b50974a868954b686d2872b5e9aa47ff0bade4698e477c1107073e7'],
+  ['/style.css?v=11', 'css', '57787979665d7c8fdf55f54c2a93afe0630bba83960be10f0ae3c879710598ab'],
   ['/emergency-exams.json?v=9', 'bank', '87af5b41b261f4f309f0007ef1b553c9f8bf5d5da2cc08812e57776314b32257'],
   ['/emergency-collection.json?v=9', 'bank', '22cec706903ae7078b477a00b8ba8989b1362e7602a2b59f5edac893007c00cf'],
   ['/course-papers.json?v=9', 'bank', '73d8ff8d622087834726460780387102646b5830cd551d57abf26e5a945068fc'],

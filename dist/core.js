@@ -51,7 +51,7 @@ export function filterQuestions(questions, history, filters, view) {
     (!filters.unanswered || !history[q.id]) &&
     (view !== 'wrong' || (history[q.id] && history[q.id].correct === false))
   );
-  if (result[0]?.origins && (filters.module !== 'all' || filters.chapter !== 'all')) {
+  if (result[0]?.origins && !result[0].sourceBank && (filters.module !== 'all' || filters.chapter !== 'all')) {
     const order = q => q.origins.find(o => (filters.module === 'all' || o.module === filters.module) &&
       (filters.chapter === 'all' || o.chapter === Number(filters.chapter)))?.order ?? Infinity;
     result.sort((a,b) => order(a) - order(b));

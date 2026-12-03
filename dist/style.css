@@ -39,3 +39,6 @@
 
 .archive-card #question-title,.archive-card .option-text,.archive-card .knowledge-box p,.archive-card .rationale{white-space:pre-line;overflow-wrap:anywhere}
 #archive-notes{margin-top:4px;text-decoration:underline;text-underline-offset:3px}
+
+.bank-button[data-bank="recall"]{grid-column:1/-1}
+@media(max-width:680px){.mobile-modules.recall-modules{flex-wrap:wrap}.recall-modules .mobile-module{font-size:12px}}
