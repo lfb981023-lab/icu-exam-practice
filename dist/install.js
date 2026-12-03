@@ -94,8 +94,10 @@
       $('update-status').textContent = message;
       $('update-status').hidden = !message;
     };
-    let registrationPromise, checking = false, lastCheck = 0, newerReady = false;
-    const register = () => registrationPromise ||= navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(error => {
+    const recovery = $('update-recovery');
+    const recoveryPage = /^\/update(?:\.html)?\/?$/.test(location.pathname);
+    let registrationPromise, checking = false, manualCheck = false, lastCheck = 0, newerReady = false;
+    const register = () => registrationPromise ||= navigator.serviceWorker.register('/sw.js', {updateViaCache:'none'}).catch(error => {
       registrationPromise = null;
       throw error;
     });
@@ -103,68 +105,120 @@
       if (!worker) { resolve(null); return; }
       const channel = new MessageChannel();
       const finish = value => { clearTimeout(timer); channel.port1.close(); resolve(value); };
-      const timer = setTimeout(() => finish(null), 3000);
+      const timer = setTimeout(() => finish(null), 4500);
       channel.port1.onmessage = event => finish(event.data?.release || null);
       try { worker.postMessage({type:'GET_APP_VERSION'}, [channel.port2]); }
       catch { finish(null); }
     });
-    const waitForActivation = worker => new Promise((resolve, reject) => {
-      const finish = error => {
-        clearTimeout(timer); worker.removeEventListener('statechange', changed);
-        if (error) reject(error); else resolve();
-      };
-      const changed = () => {
-        if (worker.state === 'activated') finish();
-        else if (worker.state === 'redundant') finish(new Error('Update incomplete'));
-      };
-      const timer = setTimeout(() => finish(new Error('Update timed out')), 65000);
-      worker.addEventListener('statechange', changed); changed();
-    });
-    async function showReady(registration, manual = false) {
-      const activeRelease = await workerVersion(registration.active);
-      if (activeRelease && activeRelease !== release) {
-        newerReady = true; applyButton.hidden = false;
-        updateStatus('新版题库已准备好。先完成当前题目，再点“更新并重新打开”；已提交的答题记录会保留。');
-      } else if (activeRelease === release && !newerReady && manual) {
-        updateStatus('当前已是最新版本，已收录急危重症分年真题和练习题库。');
-      } else if (!activeRelease && manual && !newerReady) {
-        updateStatus('暂时无法确认更新状态，请保持联网后重试。');
+    const compareVersions = (a,b) => {
+      const left=a.split('.').map(Number), right=b.split('.').map(Number);
+      for(let i=0;i<Math.max(left.length,right.length);i++){
+        const diff=(left[i]||0)-(right[i]||0);
+        if(diff) return diff;
+      }
+      return 0;
+    };
+    function showOffline(state) {
+      if (state?.type !== 'OFFLINE_STATUS' || state.release !== release) return;
+      const line=$('offline-status');
+      line.hidden=false;
+      line.textContent=state.ready ? state.total+' 个题库已可离线练习。'
+        : '已有 '+state.count+' / '+state.total+' 个题库可离线练习。联网时可继续答题，点“检查更新”可补下载。';
+    }
+    function prepareOffline(worker) {
+      const channel=new MessageChannel();
+      const timer=setTimeout(()=>channel.port1.close(),12000);
+      channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();showOffline(e.data);};
+      worker.postMessage({type:'GET_OFFLINE_STATUS'},[channel.port2]);
+      if (navigator.onLine) worker.postMessage({type:'PREPARE_OFFLINE'});
+    }
+    function waitForActivation(worker) {
+      return new Promise((resolve,reject)=>{
+        const finish=error=>{
+          clearTimeout(timer);worker.removeEventListener('statechange',changed);
+          if(error)reject(error);else resolve();
+        };
+        const changed=()=>{
+          if(worker.state==='activated')finish();
+          if(worker.state==='redundant')finish(new Error('Installation interrupted'));
+        };
+        const timer=setTimeout(()=>finish(new Error('Installation still pending')),65000);
+        worker.addEventListener('statechange',changed);changed();
+      });
+    }
+    function withTimeout(promise,ms){
+      let timer;
+      return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Network timeout')),ms);})])
+        .finally(()=>clearTimeout(timer));
+    }
+    async function showReady(registration, manual) {
+      const worker=registration.active;
+      const activeRelease=await workerVersion(worker);
+      if(!activeRelease){
+        if(manual){updateStatus('暂时无法确认桌面版本。可继续在线练习，联网后再检查。');recovery.hidden=recoveryPage;}
+        return;
+      }
+      const order=compareVersions(activeRelease,release);
+      newerReady=order>0;applyButton.hidden=!newerReady;
+      if(order>0){
+        updateStatus('新版已准备好。完成当前题目后，点“更新并重新打开”。');
+        recovery.hidden=true;
+      }else if(order===0){
+        recovery.hidden=true;
+        if(manual || recoveryPage) {
+          const controller=navigator.serviceWorker.controller;
+          const controllingRelease=controller===worker ? activeRelease : await workerVersion(controller);
+          updateStatus(controllingRelease===release
+            ? '当前已是最新版本 '+release+'。原桌面入口可继续使用。'
+            : '新版在线题库已打开，正在同步原桌面入口。可以先做题。');
+        }
+        prepareOffline(worker);
+      }else if(manual || recoveryPage){
+        updateStatus('已打开新版在线题库，原桌面入口正在更新。现在可以继续答题。');
       }
     }
     async function checkUpdate(manual = false) {
-      if (checking || (!manual && Date.now() - lastCheck < 60000)) return;
       if (!navigator.onLine) {
-        if (manual) updateStatus('当前离线，暂时无法检查更新。已下载的题目仍可练习，请联网后再试。');
+        if(manual) updateStatus('当前离线。已下载的题库可以练习，联网后再检查更新。');
         return;
       }
-      checking = true; lastCheck = Date.now(); checkButton.disabled = true;
-      if (manual) updateStatus('正在检查并下载更新，请保持联网…');
+      if(manual){
+        manualCheck=true;
+        updateStatus('正在检查桌面版本…');
+        checkButton.disabled=true;
+      }
+      if(checking || (!manual && Date.now()-lastCheck<60000))return;
+      lastCheck=Date.now();checking=true;
       try {
-        const registration = await register();
-        await registration.update();
-        const worker = registration.installing || registration.waiting;
-        if (worker) await waitForActivation(worker);
-        await showReady(registration, manual);
+        const reg=await withTimeout(register(),30000);
+        if(!reg.installing && !reg.waiting) await withTimeout(reg.update(),30000);
+        const worker=reg.installing || reg.waiting;
+        if(worker) await waitForActivation(worker);
+        await showReady(reg,manualCheck);
       } catch {
-        if (manual) updateStatus('本次更新未完成，现有题库和记录仍保留。请保持联网，稍后再试。');
-      } finally { checking = false; checkButton.disabled = false; }
+        if(!newerReady && (manualCheck || recoveryPage)){
+          updateStatus(recoveryPage?'在线题库可以使用。桌面更新尚未完成，请在联网时再点“检查更新”。':'桌面更新尚未完成。可先打开在线恢复入口，或再次检查更新。');
+          recovery.hidden=recoveryPage;
+        }
+      } finally {checking=false;manualCheck=false;checkButton.disabled=false;}
     }
-    checkButton.addEventListener('click', () => checkUpdate(true));
-    applyButton.addEventListener('click', () => {
-      if (newerReady && window.confirm('更新会保留已提交的答题记录；当前题目尚未提交的选项会取消。现在重新打开吗？')) location.reload();
+    checkButton.addEventListener('click',()=>checkUpdate(true));
+    applyButton.addEventListener('click',()=>{
+      if(newerReady && window.confirm('更新将保留已提交的答题记录。当前未提交的选择会取消，现在重新打开吗？'))location.reload();
     });
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      // Never reload here: a learner may be choosing a multiple-choice answer.
-      register().then(registration => showReady(registration)).catch(() => {});
+    navigator.serviceWorker.addEventListener('message',e=>showOffline(e.data));
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      register().then(reg=>showReady(reg,manualCheck)).catch(()=>{});
     });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
-    window.addEventListener('online', () => { lastCheck = 0; checkUpdate(); });
-    window.addEventListener('pageshow', () => checkUpdate());
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate();});
+    window.addEventListener('online',()=>{lastCheck=0;checkUpdate();});
+    window.addEventListener('pageshow',()=>checkUpdate());
     checkUpdate();
   } else {
-    $('check-update').addEventListener('click', () => {
-      $('update-status').hidden = false;
-      $('update-status').textContent = '当前浏览器不支持离线更新，请保持联网并重新打开题库。';
+    $('check-update').addEventListener('click',()=>{
+      $('update-status').hidden=false;
+      $('update-status').textContent='当前浏览器支持在线答题。可用在线恢复入口打开最新题库。';
+      $('update-recovery').hidden=/^\/update(?:\.html)?\/?$/.test(location.pathname);
     });
   }
 })();

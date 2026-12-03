@@ -32,9 +32,30 @@ function stats(){
   $('#ungraded-stats').hidden=!(s.ungraded>0);
   $('#ungraded-stats').textContent='另有 '+(s.ungraded||0)+' 题已查阅，不计入正确率。';
 }
+const failedBanks = new Set();
+const pendingBanks = new Map();
+let preferredBank;
+function renderBankPicker(){
+  $('#bank-list').innerHTML=Object.entries(bankInfo).map(([id,info])=>{
+    const count=banks[id]?.questions.length;
+    const label=count ? count+' 题' : failedBanks.has(id) ? '点此重试' : '载入中…';
+    return `<button class="bank-button ${data && id===bank?'active':''}" data-bank="${id}" aria-pressed="${!!data && id===bank}" ${count || failedBanks.has(id)?'':'disabled'}><span>${esc(info.title)}</span><strong>${label}</strong></button>`;
+  }).join('');
+  document.querySelectorAll('[data-bank]').forEach(b=>b.addEventListener('click',()=>{
+    const id=b.dataset.bank;
+    if(banks[id]) openBank(id);
+    else if(failedBanks.has(id)) requestBank(id);
+  }));
+  const loaded=Object.values(banks);
+  $('#bank-total-label').textContent=loaded.length===Object.keys(bankInfo).length
+    ? loaded.length+' 个题库 · '+loaded.reduce((n,b)=>n+b.questions.length,0)+' 道题'
+    : '已载入 '+loaded.length+' / '+Object.keys(bankInfo).length+' 个题库';
+  $('#about-past-count').textContent=banks.past?.questions.length??'—';
+  $('#bank-load-warning').hidden=failedBanks.size===0;
+  $('#bank-load-warning').textContent=Array.from(failedBanks,id=>bankInfo[id].title).join('、')+' 暂未下载完成。点对应题库可重试，已载入的题库可继续练习。';
+}
 function renderBankControls(){
-  $('#bank-list').innerHTML=Object.entries(bankInfo).map(([id,info])=>`<button class="bank-button ${id===bank?'active':''}" data-bank="${id}" aria-pressed="${id===bank}" ${banks[id]?'':'disabled'}><span>${esc(info.title)}</span><strong>${banks[id]?banks[id].questions.length+' 题':'暂未加载'}</strong></button>`).join('');
-  document.querySelectorAll('[data-bank]').forEach(b=>b.addEventListener('click',()=>setBank(b.dataset.bank)));
+  renderBankPicker();
   $('#bank-description').textContent=bankInfo[bank].description+(isArchive() ? ' 可判分 '+data.metadata.graded+' 题，自测查阅 '+(data.questions.length-data.metadata.graded)+' 题。' : '')+(isPast()&&data.questions.some(q=>q.referenceStatus)?' · 已为 '+data.questions.filter(q=>q.referenceStatus).length+' 道疑义题补充参考答案与依据':'');
   $('#bank-era-note').hidden=!isPast();$('#reference-only-label').hidden=!isPast();
   $('#side-scope-hint').textContent=isArchive()?(bank==='exams'?'按考试年份':'按资料来源'):isPaper()?'选择试卷':isPast()?'按原题顺序':isFocus()?'按考点巩固':'按章节巩固';
@@ -325,27 +346,60 @@ function closeAbout(){const d=$('#about-dialog');if(typeof d.close==='function')
 $('#about-open').addEventListener('click',()=>{const d=$('#about-dialog');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');});
 $('#about-close').addEventListener('click',closeAbout);$('#about-done').addEventListener('click',closeAbout);
 $('#about-dialog').addEventListener('click',e=>{if(e.target===$('#about-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeAbout();}});
-async function loadBank(file){const response=await fetch(file+'?v=9');if(!response.ok)throw Error(file+' 加载失败');const loaded=await response.json();if(!Array.isArray(loaded.questions)||!loaded.questions.length)throw Error(file+' 尚未准备好');return loaded;}
-async function init(){
-  try{
-    const bankIds=Object.keys(bankInfo);
-    const results=await Promise.allSettled(bankIds.map(id=>loadBank(bankInfo[id].file)));
-    for(const [i,id] of bankIds.entries())if(results[i].status==='fulfilled')banks[id]=results[i].value;
-    if(!Object.keys(banks).length)throw Error('题库暂时无法加载');
-    const failures=bankIds.filter(id=>!banks[id]);
-    if(failures.length){$('#bank-load-warning').hidden=false;$('#bank-load-warning').textContent=failures.map(id=>bankInfo[id].title).join('、')+' 暂未加载，其他题库仍可使用。稍后刷新页面重试。';}
-    const allQuestions=Object.values(banks).flatMap(b=>b.questions);byId=new Map(allQuestions.map(q=>[q.id,q]));
-    try{restored=JSON.parse(localStorage.getItem(KEY)||'null');localStorage.setItem(KEY+'.check','1');localStorage.removeItem(KEY+'.check');}catch{canSave=false;$('#storage-warning').hidden=false;}
-    history=sanitizeHistory(restored?.history,allQuestions);
-    if(restored?.history&&typeof restored.history==='object'&&!Array.isArray(restored.history))for(const [id,h] of Object.entries(restored.history))if(!byId.has(id))unavailableHistory[id]=h;
-    bankStates=restored?.bankStates&&typeof restored.bankStates==='object'&&!Array.isArray(restored.bankStates)?restored.bankStates:{};
-    const oldBank=Object.prototype.hasOwnProperty.call(bankInfo,restored?.bank)?restored.bank:restored?'mock':'exams';
-    if(!bankStates[oldBank]&&restored)bankStates[oldBank]={filters:restored.filters,mode:restored.mode,queue:restored.queue,current:restored.current,view:restored.view};
-    bank=banks[oldBank]?oldBank:bankIds.find(id=>banks[id]);data=banks[bank];
-    $('#bank-total-label').textContent=Object.keys(banks).length+' 个题库 · '+allQuestions.length+' 道题';
-    $('#about-past-count').textContent=banks.past?banks.past.questions.length:'—';
-    bindings();renderBankControls();restoreSession(bankStates[bank]||{});
-    if(!canSave)$('#save-hint').textContent='当前浏览器无法保存记录，本次仍可正常作答';
-  }catch(e){$('#question-card').innerHTML='<div class="loading">题库暂时未能载入。请检查网络后重试。<br><button id="reload-data" class="primary-button" style="margin-top:18px">重新载入</button></div>';$('#reload-data').addEventListener('click',()=>location.reload());console.error('Question bank could not be loaded:',e);}
+function openBank(id) {
+  if (data) { setBank(id); return; }
+  bank=id;data=banks[id];
+  bindings();renderBankControls();restoreSession(bankStates[bank]||{});
+  if (!canSave) $('#save-hint').textContent='当前浏览器无法保存记录，本次仍可正常作答';
+}
+function useAvailableBank() {
+  if (data) return;
+  const next=banks[preferredBank] ? preferredBank : failedBanks.has(preferredBank) ? Object.keys(banks)[0] : null;
+  if(next) openBank(next);
+}
+async function fetchBank(id) {
+  const response=await fetch(bankInfo[id].file+'?v=9');
+  if(!response.ok) throw Error('题库下载失败');
+  const value=await response.json();
+  if(!Array.isArray(value.questions)||!value.questions.length) throw Error('题库内容不完整');
+  return value;
+}
+function requestBank(id) {
+  if (banks[id]) return Promise.resolve();
+  if (pendingBanks.has(id)) return pendingBanks.get(id);
+  failedBanks.delete(id);
+  const task=fetchBank(id).then(value=>{
+    banks[id]=value;
+    Object.assign(history,sanitizeHistory(unavailableHistory,value.questions));
+    for (const q of value.questions) { byId.set(q.id,q);delete unavailableHistory[q.id]; }
+    useAvailableBank();
+    // A saved archive answer can link to a past-paper explanation that just arrived.
+    if (id==='past' && isArchive() && submitted && pool[index]?.legacyId) showFeedback(false);
+  }).catch(()=>{
+    failedBanks.add(id);
+    useAvailableBank();
+  }).finally(()=>{
+    pendingBanks.delete(id);
+    renderBankPicker();
+    if(!data && failedBanks.size===Object.keys(bankInfo).length)
+      $('#question-card').textContent='题库暂时无法载入。请联网后点上方对应题库重试。';
+  });
+  pendingBanks.set(id,task);
+  return task;
+}
+function init(){
+  try { restored=JSON.parse(localStorage.getItem(KEY)||'null');localStorage.setItem(KEY+'.check','1');localStorage.removeItem(KEY+'.check'); }
+  catch {canSave=false;$('#storage-warning').hidden=false;}
+  byId=new Map();
+  if(restored?.history && typeof restored.history==='object' && !Array.isArray(restored.history)) unavailableHistory={...restored.history};
+  bankStates=restored?.bankStates && typeof restored.bankStates==='object' && !Array.isArray(restored.bankStates)?restored.bankStates:{};
+  preferredBank=Object.prototype.hasOwnProperty.call(bankInfo,restored?.bank)?restored.bank:restored?'mock':'exams';
+  if(!bankStates[preferredBank] && restored) bankStates[preferredBank]={filters:restored.filters,mode:restored.mode,queue:restored.queue,current:restored.current,view:restored.view};
+  renderBankPicker();
+  // Start the learner's own bank first. Other downloads must not block that session.
+  const queue=[preferredBank,...Object.keys(bankInfo).filter(id=>id!==preferredBank)];
+  const loadNext=async()=>{while(queue.length) await requestBank(queue.shift());};
+  loadNext();loadNext();
+  window.addEventListener('online',()=>{for(const id of [...failedBanks]) requestBank(id);});
 }
 init();

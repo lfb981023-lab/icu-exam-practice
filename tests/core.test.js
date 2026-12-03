@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {grade,answerKeys,canGrade,gradeQuestion,sanitizeHistory,filterQuestions,summary,shuffle} from '../dist/core.js';
 const questions=[{id:'a',type:'single',module:'resp',chapter:45,options:[{key:'A'},{key:'B'},{key:'C'}],answers:['B']},{id:'b',type:'multiple',module:'renal',chapter:54,options:[{key:'A'},{key:'B'},{key:'C'}],answers:['A','C']}];
 test('single and multiple grades require the exact complete answer set',()=>{
@@ -214,4 +215,22 @@ test('emergency sources keep original numbers, unique IDs and reliable grading',
   const bank=load('emergency-collection.json');
   assert.ok(bank.questions.some(q=>q.type==='subjective'&&q.writtenAnswer));
   assert.ok(bank.questions.some(q=>new Set(q.origins.map(o=>o.module)).size>1));
+});
+
+test('the recovery entry and every versioned offline asset match this release', () => {
+  const read=name=>readFileSync(new URL('../dist/'+name,import.meta.url));
+  const html=read('index.html');
+  assert.deepEqual(read('update.html'),html);
+  const worker=read('sw.js').toString();
+  const release=worker.match(/const APP_RELEASE = '([^']+)'/)[1];
+  assert.ok(html.toString().includes('id="app-release">'+release+'<'));
+  const entries=[...worker.matchAll(/\['(\/[^']*)', '(html|js|css|bank|manifest|svg)', '([a-f0-9]{64})'\]/g)];
+  assert.equal(entries.filter(m=>m[2]==='bank').length,6);
+  for(const versioned of html.toString().matchAll(/(?:src|href)="([^"]+\?v=\d+)"/g)){
+    assert.ok(entries.some(m=>m[1]==='/'+versioned[1]),versioned[1]);
+  }
+  for(const [,url,,sha] of entries){
+    const file=url==='/'?'index.html':url.slice(1).split('?')[0];
+    assert.equal(createHash('sha256').update(read(file)).digest('hex'),sha,file);
+  }
 });
